@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>생기부 세특 자동 생성 도구</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50 p-4 md:p-8">
+    <div class="max-w-4xl mx-auto bg-white p-6 rounded-xl shadow-md">
+        <h1 class="text-2xl font-bold mb-6 text-gray-800 border-b pb-2">교과 세특 자동 생성 도구</h1>
+        
+        <div class="mb-6 p-4 bg-gray-100 rounded-lg">
+            <div class="flex justify-between items-center mb-2">
+                <label class="block text-sm font-bold text-gray-700">Google Gemini API 키 설정</label>
+                <a href="https://docs.google.com/document/d/1rexEpo-1lMdotaCzegGY_d-JQNw1IVEYtR5EEVizmRs/edit?usp=sharing" 
+                   target="_blank" class="text-xs text-blue-600 font-bold hover:underline">API 발급 가이드 보기 ↗</a>
+            </div>
+            <div class="flex gap-2">
+                <input type="password" id="apiKey" class="flex-grow border rounded-lg p-2" placeholder="API 키를 입력하세요">
+                <button onclick="saveKey()" class="bg-gray-800 text-white px-4 py-2 rounded-lg hover:bg-black">키 저장</button>
+            </div>
+        </div>
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+            <div>
+                <label class="block text-sm font-medium text-gray-700">교과목명</label>
+                <input type="text" id="subject" class="w-full mt-1 border rounded-lg p-2" placeholder="예: 인공지능 기초">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700">평가기준(평가시 고려사항 붙여넣기)</label>
+                <textarea id="trainingStandard" class="w-full mt-1 border rounded-lg p-2 h-20" placeholder="[훈련기준] 내 해당 능력단위의 [평가시고려사항]을 붙여넣으세요."></textarea>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700">학생 수</label>
+                <input type="number" id="studentCount" class="w-full mt-1 border rounded-lg p-2" value="5">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-700">글자 수</label>
+                <input type="number" id="charLimit" class="w-full mt-1 border rounded-lg p-2" value="200">
+            </div>
+        </div>
+
+        <button id="generateBtn" class="w-full bg-blue-600 text-white font-bold py-3 rounded-lg hover:bg-blue-700 transition">세특 생성 시작하기</button>
+
+        <div id="resultArea" class="mt-8 space-y-4"></div>
+    </div>
+
+    <script>
+        function saveKey() {
+            const key = document.getElementById('apiKey').value;
+            localStorage.setItem('gemini_api_key', key);
+            alert("API 키가 저장되었습니다.");
+        }
+
+        window.onload = () => {
+            const savedKey = localStorage.getItem('gemini_api_key');
+            if (savedKey) document.getElementById('apiKey').value = savedKey;
+        };
+
+        document.getElementById('generateBtn').addEventListener('click', async () => {
+            const apiKey = localStorage.getItem('gemini_api_key');
+            if (!apiKey) { alert("API 키를 먼저 설정하세요."); return; }
+
+            const subject = document.getElementById('subject').value;
+            const standard = document.getElementById('trainingStandard').value;
+            const count = document.getElementById('studentCount').value;
+            const limit = document.getElementById('charLimit').value;
+            const resultArea = document.getElementById('resultArea');
+
+            resultArea.innerHTML = '<p class="text-blue-600 animate-pulse">Gemini 2.5 Flash가 생성 중...</p>';
+
+            try {
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: `교과목: ${subject}\n평가기준 및 고려사항: ${standard}\n\n위 기준을 바탕으로 학생 ${count}명에 대한 세부능력 및 특기사항 문구를 작성해줘.
+                        - 이름은 절대 쓰지 말고, 항상 '해당 훈련생'이라는 지칭어를 사용해줘.
+                        - 시작 문구(첫 문장)를 학생마다 모두 다르게 작성해줘. (예: 어떤 학생은 실습 능력 강조, 어떤 학생은 태도나 문제 해결 능력 강조 등 매번 다르게 시작)
+                        - 각 학생은 성취 수준과 활동 내용이 서로 다르다고 가정해줘.
+                        - 문구는 ${limit}자 내외로 작성하고, 번호를 매겨서 리스트 형태로 보여줘.` }] }]
+                    })
+                });
+
+                const data = await response.json();
+                
+                if (data.error) {
+                    throw new Error(data.error.message);
+                }
+
+                const text = data.candidates[0].content.parts[0].text;
+                resultArea.innerHTML = `<h2 class="font-bold">결과:</h2><pre class="bg-gray-100 p-4 rounded text-sm whitespace-pre-wrap">${text}</pre>`;
+            } catch (error) {
+                resultArea.innerHTML = `<p class="text-red-500">오류 내용: ${error.message}</p>`;
+            }
+        });
+    </script>
+</body>
+</html>
